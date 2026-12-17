@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.env
+data/*.db*
+data/employees*.csv
+data/직원*.csv

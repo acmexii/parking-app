@@ -1,0 +1,21 @@
+name: parking
+
+services:
+  app:
+    build: .
+    image: parking-app
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-3080}:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PORT: "3000"
+      DB_PATH: /data/parking.db
+    volumes:
+      - db:/data
+
+volumes:
+  db:

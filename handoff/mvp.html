@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>주차 예약</title>
+<meta name="claude:search" content="지하 1층 A·B 구역 40면 주차장의 자리를 날짜와 시간으로 예약하고 취소하는 모바일형 앱. 모두가 같은 예약 현황을 보고, 이미 예약된 시간의 자리는 막힌다. 맨 위 입력창에 '내일 오후 2시부터 3시간, 전기차'처럼 적으면 Claude가 조건을 읽어 출구에 가까운 빈 자리를 추천한다. 파란 헤더와 흰 카드, 구역별 배치도로 된 주차장 예약 시스템.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--brand:#3C75BA;--brand-d:#2f5f99;--bg:light-dark(#f4f6fa,#11151c);--card:light-dark(#fff,#1a2029);--line:light-dark(#d5d8de,#323a46);--ink:light-dark(#141a26,#e9edf3);--mute:light-dark(#5b6270,#9aa3b2);--red:light-dark(#b91c1c,#f87171);--pill:light-dark(#e8eaee,#2a313c);--off:light-dark(#e3e6eb,#262c36)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:16px 16px 120px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.pill{border:2px solid #6b7280;background:var(--pill);border-radius:99px;padding:2px 14px;font-weight:700;font-size:15px;white-space:nowrap}
+.btn{display:block;width:100%;min-height:52px;border-radius:12px;border:0;background:var(--brand);color:#fff;font-weight:700;font-size:18px}
+.btn:disabled{opacity:.5;cursor:default}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--brand);color:#fff;position:sticky;top:0;z-index:5}
+header div{max-width:560px;margin:0 auto;display:flex;align-items:center;gap:6px;padding:0 12px;min-height:64px}
+header h1{margin:0;font-size:24px;font-weight:800;letter-spacing:.02em}
+#back{background:none;border:0;color:#fff;font-size:28px;width:44px;height:44px;line-height:1}
+#notice{max-width:560px;margin:12px auto 0;padding:0 16px}
+#notice p{margin:0;padding:10px 14px;border-radius:10px;background:light-dark(#fff4e5,#3a2a12);color:light-dark(#7a4a00,#fcd38d);font-size:14px}
+</style>
+<header><div><button id="back" class="hidden" aria-label="뒤로">←</button><h1 id="title">내 예약</h1></div></header>
+<div id="notice"></div>
+
+<!-- 홈: 추천 입력 + 내 예약 -->
+<style>
+.ask{margin-bottom:22px}
+.ask label{display:block;font-weight:700;margin-bottom:8px}
+.ask form{display:flex;gap:8px}
+.ask input{flex:1;min-height:52px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card);font-size:16px}
+.ask button{min-height:52px;border:0;border-radius:12px;background:var(--brand);color:#fff;font-weight:700;padding:0 18px}
+.ask button:disabled{opacity:.5}
+.hint{color:var(--mute);font-size:13px;margin:6px 2px 0}
+#aiOut{margin-top:12px}
+#aiOut .sum{font-size:15px;color:var(--mute);margin:0 0 10px}
+.rec{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.rec b{font-size:22px;font-weight:800}
+.rec span{flex:1;color:var(--mute);font-size:14px}
+.rec button{min-height:44px;border:2px solid var(--brand);background:none;color:var(--brand);border-radius:10px;font-weight:700;padding:0 14px}
+h2{font-size:17px;margin:0 0 10px}
+.res{margin-bottom:16px}
+.res .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.res h3{margin:0;font-size:40px;font-weight:800;letter-spacing:.01em;line-height:1.1}
+.res .when{font-size:19px;margin:8px 0 2px}
+.res .who{color:var(--mute);font-size:18px;margin:0 0 12px}
+.cancel{width:100%;min-height:52px;border:2px solid var(--red);color:var(--red);background:none;border-radius:12px;font-weight:700;font-size:18px}
+.cancel.arm{background:var(--red);color:#fff}
+.empty{color:var(--mute);text-align:center;padding:28px 0}
+.foot{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
+.foot .btn{max-width:528px;margin:0 auto}
+</style>
+<main id="vHome" class="wrap">
+  <section class="ask">
+    <label for="q">어떤 자리가 필요하세요?</label>
+    <form id="askForm">
+      <input id="q" autocomplete="off" placeholder="내일 오후 2시부터 3시간, 전기차">
+      <button id="askBtn">추천</button>
+    </form>
+    <p class="hint" id="askHint">날짜·시간·차종·구역을 말하듯 적으면 Claude가 조건을 읽고 출구에 가까운 빈 자리를 골라 드려요.</p>
+    <div id="aiOut"></div>
+  </section>
+  <h2>예정된 예약</h2>
+  <div id="mine"><p class="empty">불러오는 중…</p></div>
+</main>
+<div class="foot" id="footHome"><button class="btn" id="newBtn">새 예약하기</button></div>
+
+<!-- 새 예약: 시간 선택 + 배치도 -->
+<style>
+.when-box{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:12px}
+.when-box label{font-size:13px;color:var(--mute);font-weight:500}
+.when-box input,.when-box select{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 10px;font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.chips button{min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:0 14px;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+.zone{margin-bottom:16px;padding:16px}
+.zone h3{margin:0 0 4px;font-size:17px;display:flex;justify-content:space-between}
+.zone h3 small{font-weight:500;color:var(--mute);font-size:14px}
+.exit{font-size:12px;color:var(--mute);text-align:center;border-bottom:2px dashed var(--line);padding-bottom:6px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sp{min-height:64px;border-radius:10px;border:2px solid var(--brand);background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:4px}
+.sp b{font-size:17px;font-weight:800}
+.sp i{font-style:normal;font-size:12px;color:var(--mute)}
+.sp.t-장애인{border-color:#2563eb}.sp.t-전기차{border-color:#15803d}.sp.t-경차{border-color:#b45309}
+.sp:disabled{background:var(--off);border-color:transparent;color:var(--mute);cursor:not-allowed}
+.sp:disabled b{text-decoration:line-through}
+.sp.dim{opacity:.3}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mute);margin:-4px 0 14px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid var(--c);margin-right:5px;vertical-align:-1px}
+.err{color:var(--red);font-size:14px;margin:0 0 12px}
+</style>
+<main id="vNew" class="wrap hidden">
+  <div class="when-box">
+    <div><label for="fDate">날짜</label><input type="date" id="fDate"></div>
+    <div><label for="fStart">시작</label><select id="fStart"></select></div>
+    <div><label for="fEnd">종료</label><select id="fEnd"></select></div>
+  </div>
+  <p class="err hidden" id="timeErr">종료 시각은 시작보다 늦어야 해요.</p>
+  <div class="chips" id="chips"></div>
+  <div class="legend">
+    <span style="--c:var(--brand)">일반</span><span style="--c:#b45309">경차</span><span style="--c:#15803d">전기차</span><span style="--c:#2563eb">장애인</span><span style="--c:transparent;opacity:.8">회색 = 이미 예약됨</span>
+  </div>
+  <div id="zones"></div>
+</main>
+
+<!-- 자리 예약 확정 -->
+<style>
+.pick{margin-bottom:24px}
+.pick .top{display:flex;justify-content:space-between;align-items:center}
+.pick h3{margin:0;font-size:48px;font-weight:800;line-height:1.1}
+.pick p{margin:8px 0 0;font-size:19px}
+.pick .meta{color:var(--mute);font-size:14px}
+.f{margin-bottom:18px}
+.f label{display:block;font-weight:700;margin-bottom:8px;font-size:17px}
+.f input{width:100%;min-height:56px;border:1px solid #6b7280;border-radius:12px;padding:0 16px;font-size:18px;background:var(--card)}
+#cfErr{margin-top:4px}
+</style>
+<main id="vConfirm" class="wrap hidden">
+  <div class="card pick">
+    <div class="top"><h3 id="cfId"></h3><span class="pill" id="cfType"></span></div>
+    <p id="cfDate"></p><p id="cfTime"></p>
+    <p class="meta" id="cfMeta"></p>
+  </div>
+  <form id="cfForm">
+    <div class="f"><label for="cfName">이름</label><input id="cfName" placeholder="이름 입력" autocomplete="name" required></div>
+    <div class="f"><label for="cfPlate">차량번호</label><input id="cfPlate" placeholder="예: 12가 3456" required></div>
+    <p class="err hidden" id="cfErr"></p>
+  </form>
+</main>
+<div class="foot hidden" id="footConfirm"><button class="btn" id="cfBtn" form="cfForm">예약 확정</button></div>
+
+<script>
+{
+const CSV=`A-01,A,1,장애인,1,1,10
+A-02,A,2,장애인,1,2,13
+A-03,A,3,경차,1,3,16
+A-04,A,4,경차,1,4,19
+A-05,A,5,경차,2,1,16
+A-06,A,6,경차,2,2,19
+A-07,A,7,일반,2,3,22
+A-08,A,8,일반,2,4,25
+A-09,A,9,일반,3,1,22
+A-10,A,10,일반,3,2,25
+A-11,A,11,일반,3,3,28
+A-12,A,12,일반,3,4,31
+A-13,A,13,일반,4,1,28
+A-14,A,14,일반,4,2,31
+A-15,A,15,일반,4,3,34
+A-16,A,16,일반,4,4,37
+A-17,A,17,일반,5,1,34
+A-18,A,18,일반,5,2,37
+A-19,A,19,일반,5,3,40
+A-20,A,20,일반,5,4,43
+B-01,B,1,전기차,1,1,10
+B-02,B,2,전기차,1,2,13
+B-03,B,3,전기차,1,3,16
+B-04,B,4,전기차,1,4,19
+B-05,B,5,경차,2,1,16
+B-06,B,6,경차,2,2,19
+B-07,B,7,경차,2,3,22
+B-08,B,8,경차,2,4,25
+B-09,B,9,일반,3,1,22
+B-10,B,10,일반,3,2,25
+B-11,B,11,일반,3,3,28
+B-12,B,12,일반,3,4,31
+B-13,B,13,일반,4,1,28
+B-14,B,14,일반,4,2,31
+B-15,B,15,일반,4,3,34
+B-16,B,16,일반,4,4,37
+B-17,B,17,일반,5,1,34
+B-18,B,18,일반,5,2,37
+B-19,B,19,일반,5,3,40
+B-20,B,20,일반,5,4,43`;
+const SPACES=CSV.split('\n').map(l=>{const[id,zone,no,type,row,col,dist]=l.split(',');return{id,zone,no:+no,type,row:+row,col:+col,dist:+dist,floor:'B1'}});
+const BY=Object.fromEntries(SPACES.map(s=>[s.id,s]));
+const TYPES=['일반','경차','전기차','장애인'];
+const WD=['일','월','화','수','목','금','토'];
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseYmd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const fmtDate=s=>`${s} (${WD[parseYmd(s).getDay()]})`;
+const fmtTime=(a,b)=>`${pad(a)}:00 ~ ${pad(b)}:00`;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>ymd(new Date());
+const tomorrow=()=>{const d=new Date();d.setDate(d.getDate()+1);return ymd(d)};
+const store={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+const S={view:'home',date:tomorrow(),start:9,end:18,type:'전체',pick:null,slots:new Map(),mine:[],mineLoaded:false,db:null,uid:null,sample:null,from:'home'};
+
+/* ---------- 공지 ---------- */
+function notice(msg){$('notice').innerHTML=msg?`<p>${esc(msg)}</p>`:''}
+
+/* ---------- 화면 전환 ---------- */
+function show(view){
+  S.view=view;
+  $('vHome').classList.toggle('hidden',view!=='home');$('footHome').classList.toggle('hidden',view!=='home');
+  $('vNew').classList.toggle('hidden',view!=='new');
+  $('vConfirm').classList.toggle('hidden',view!=='confirm');$('footConfirm').classList.toggle('hidden',view!=='confirm');
+  $('back').classList.toggle('hidden',view==='home');
+  $('title').textContent={home:'내 예약',new:'새 예약',confirm:'자리 예약'}[view];
+  if(view==='new')renderNew();
+  if(view==='confirm')renderConfirm();
+  if(view==='home')renderMine();
+  scrollTo(0,0);
+}
+$('back').onclick=()=>show(S.view==='confirm'?S.from:'home');
+$('newBtn').onclick=()=>{if(S.date<today())S.date=tomorrow();show('new')};
+
+/* ---------- 점유 판단 ---------- */
+const slotKey=(id,date,h)=>`${id}_${date}_${pad(h)}`;
+function busy(id,date,s,e){for(let h=s;h<e;h++)if(S.slots.has(slotKey(id,date,h)))return true;return false}
+function pastRange(date,s){const t=today();return date<t||(date===t&&s<new Date().getHours())}
+
+/* ---------- 새 예약 화면 ---------- */
+const hoursSel=(el,from,to)=>{el.innerHTML=Array.from({length:to-from+1},(_,i)=>from+i).map(h=>`<option value="${h}">${pad(h)}:00</option>`).join('')};
+hoursSel($('fStart'),0,23);hoursSel($('fEnd'),1,24);
+$('chips').innerHTML=['전체',...TYPES].map(t=>`<button type="button" data-t="${t}">${t}</button>`).join('');
+$('chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.type=b.dataset.t;renderNew()};
+$('fDate').onchange=e=>{if(e.target.value){S.date=e.target.value;renderNew()}};
+$('fStart').onchange=e=>{S.start=+e.target.value;if(S.end<=S.start)S.end=Math.min(24,S.start+1);renderNew()};
+$('fEnd').onchange=e=>{S.end=+e.target.value;renderNew()};
+$('zones').onclick=e=>{const b=e.target.closest('.sp');if(!b||b.disabled)return;S.pick={id:b.dataset.id,date:S.date,start:S.start,end:S.end};S.from='new';show('confirm')};
+
+function renderNew(){
+  $('fDate').min=today();$('fDate').value=S.date;$('fStart').value=S.start;$('fEnd').value=S.end;
+  for(const b of $('chips').children)b.setAttribute('aria-pressed',b.dataset.t===S.type);
+  const bad=S.end<=S.start;$('timeErr').classList.toggle('hidden',!bad);
+  const past=pastRange(S.date,S.start);
+  $('zones').innerHTML=['A','B'].map(z=>{
+    const list=SPACES.filter(s=>s.zone===z);
+    const free=list.filter(s=>!busy(s.id,S.date,S.start,S.end)).length;
+    return `<section class="card zone"><h3>${z} 구역 <small>B1 · 빈 자리 ${bad||past?'-':free}/${list.length}</small></h3>
+    <div class="exit">출구 방향</div>
+    <div class="grid">${list.map(s=>{
+      const taken=bad||past||busy(s.id,S.date,S.start,S.end);
+      const dim=S.type!=='전체'&&s.type!==S.type;
+      return `<button class="sp t-${s.type}${dim?' dim':''}" data-id="${s.id}" ${taken?'disabled':''} aria-label="${s.id} ${s.type} 출구 ${s.dist}미터 ${taken?'예약 불가':'예약 가능'}"><b>${s.id}</b><i>${s.type} · ${s.dist}m</i></button>`}).join('')}</div></section>`}).join('');
+  if(past&&!bad)$('zones').insertAdjacentHTML('afterbegin','<p class="err">이미 지난 시간은 예약할 수 없어요.</p>');
+}
+
+/* ---------- 확정 화면 ---------- */
+function renderConfirm(){
+  const p=S.pick,s=BY[p.id];
+  $('cfId').textContent=s.id;$('cfType').textContent=s.type;
+  $('cfDate').textContent=fmtDate(p.date);$('cfTime').textContent=fmtTime(p.start,p.end);
+  $('cfMeta').textContent=`${s.floor} ${s.zone}구역 · 출구까지 ${s.dist}m`;
+  $('cfName').value=store.get('pk_name');$('cfPlate').value=store.get('pk_plate');
+  $('cfErr').classList.add('hidden');$('cfBtn').disabled=!S.db;
+}
+$('cfForm').onsubmit=async e=>{
+  e.preventDefault();
+  const name=$('cfName').value.trim(),plate=$('cfPlate').value.trim(),p=S.pick;
+  if(!name||!plate)return;
+  const err=m=>{$('cfErr').textContent=m;$('cfErr').classList.remove('hidden')};
+  if(!S.db)return err('공유 저장소에 연결되지 않아 예약할 수 없어요.');
+  if(pastRange(p.date,p.start))return err('이미 지난 시간이에요. 시간을 다시 골라 주세요.');
+  if(busy(p.id,p.date,p.start,p.end))return err('방금 다른 분이 이 시간에 예약했어요. 다른 자리를 골라 주세요.');
+  $('cfBtn').disabled=true;$('cfBtn').textContent='예약하는 중…';
+  store.set('pk_name',name);store.set('pk_plate',plate);
+  try{await book(p,name,plate);S.mine.push({id:'tmp',space:p.id,date:p.date,start:p.start,end:p.end,name,plate,tmp:true});$('aiOut').innerHTML='';show('home')}
+  catch(x){err(x==='taken'?'방금 다른 분이 이 시간에 예약했어요. 다른 자리를 골라 주세요.':'저장하지 못했어요. 잠시 후 다시 시도해 주세요.')}
+  finally{$('cfBtn').disabled=!S.db;$('cfBtn').textContent='예약 확정'}
+};
+
+/* 시간 단위 칸을 하나씩 선점: 다른 사람이 먼저 잡았으면 실패하고 되돌림 */
+async function book(p,name,plate){
+  const db=S.db,resRef=db.collection('reservations').doc(),resId=resRef.id,claimed=[];
+  try{
+    for(let h=p.start;h<p.end;h++){
+      const ref=db.doc('slots/'+slotKey(p.id,p.date,h));
+      const lock=await ref.acquire({holder:resId,ttlMs:5000});
+      if(!lock.acquired)throw 'taken';
+      const snap=await ref.get();
+      if(snap.exists&&snap.data().resId)throw 'taken';
+      await ref.set({resId,space:p.id,date:p.date,hour:h,owner:S.uid||''});
+      claimed.push(ref);
+    }
+    await resRef.set({space:p.id,date:p.date,start:p.start,end:p.end,name,plate,owner:S.uid||'',createdAt:new Date().toISOString()});
+  }catch(x){
+    for(const r of claimed){try{await r.delete()}catch(_){}}
+    throw x;
+  }
+}
+
+/* ---------- 내 예약 ---------- */
+function upcoming(r){const t=today();return r.date>t||(r.date===t&&r.end>new Date().getHours())}
+function renderMine(){
+  const box=$('mine');
+  if(!S.db&&S.mineLoaded===false){return}
+  const list=S.mine.filter(upcoming).sort((a,b)=>(a.date+pad(a.start)).localeCompare(b.date+pad(b.start)));
+  if(!list.length){box.innerHTML='<p class="empty">예정된 예약이 없어요.</p>';return}
+  box.innerHTML=list.map(r=>{const s=BY[r.space]||{type:''};return `<article class="card res">
+    <div class="top"><h3>${esc(r.space)}</h3><span class="pill">${esc(s.type)}</span></div>
+    <p class="when">${esc(fmtDate(r.date))} ${esc(fmtTime(r.start,r.end))}</p>
+    <p class="who">${esc(r.name)} · ${esc(r.plate)}</p>
+    <button class="cancel" data-id="${esc(r.id)}" ${r.tmp?'disabled':''}>예약 취소</button></article>`}).join('');
+}
+$('mine').onclick=async e=>{
+  const b=e.target.closest('.cancel');if(!b||b.disabled)return;
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='한 번 더 누르면 취소돼요';setTimeout(()=>{if(b.isConnected&&b.classList.contains('arm')){b.classList.remove('arm');b.textContent='예약 취소'}},4000);return}
+  const r=S.mine.find(x=>x.id===b.dataset.id);if(!r)return;
+  b.disabled=true;b.textContent='취소하는 중…';
+  try{
+    for(let h=r.start;h<r.end;h++){const ref=S.db.doc('slots/'+slotKey(r.space,r.date,h));const sn=await ref.get();if(sn.exists&&sn.data().resId===r.id)await ref.delete()}
+    await S.db.doc('reservations/'+r.id).delete();
+  }catch(x){b.disabled=false;b.classList.remove('arm');b.textContent='취소 실패 · 다시 시도'}
+};
+
+/* ---------- Claude 추천 ---------- */
+function recommend(c){
+  const allowed=c.type?[c.type]:['일반','경차'];
+  return SPACES.filter(s=>allowed.includes(s.type)&&(!c.zone||s.zone===c.zone)&&!busy(s.id,c.date,c.start,c.end))
+    .sort((a,b)=>a.dist-b.dist||a.id.localeCompare(b.id)).slice(0,3);
+}
+function renderRecs(c){
+  const out=$('aiOut');
+  if(pastRange(c.date,c.start)){out.innerHTML=`<p class="sum">${esc(c.summary)}</p><p class="err">이미 지난 시간이에요. 다른 시간으로 다시 말해 주세요.</p>`;return}
+  const recs=recommend(c);
+  const cond=`${fmtDate(c.date)} ${fmtTime(c.start,c.end)} · ${c.type||'일반·경차'}${c.zone?' · '+c.zone+'구역':''}`;
+  out.innerHTML=`<p class="sum">${esc(cond)}${c.summary?'<br>'+esc(c.summary):''}</p>`+
+    (recs.length?recs.map(s=>`<div class="rec"><b>${esc(s.id)}</b><span>${esc(s.type)} · 출구 ${s.dist}m</span><button data-id="${esc(s.id)}">예약하기</button></div>`).join('')
+    :'<p class="err">이 조건에 맞는 빈 자리가 없어요. 시간이나 차종을 바꿔 보세요.</p>');
+  out._c=c;
+}
+$('aiOut').onclick=e=>{const b=e.target.closest('button[data-id]');if(!b)return;const c=$('aiOut')._c;S.pick={id:b.dataset.id,date:c.date,start:c.start,end:c.end};S.from='home';show('confirm')};
+
+$('askForm').onsubmit=async e=>{
+  e.preventDefault();
+  const text=$('q').value.trim();if(!text)return;
+  if(!S.sample){$('aiOut').innerHTML='<p class="err">이 화면에서는 Claude 추천을 쓸 수 없어요. 아래 ‘새 예약하기’로 직접 골라 주세요.</p>';return}
+  const now=new Date(),t=today();
+  $('askBtn').disabled=true;$('askBtn').textContent='읽는 중…';$('aiOut').innerHTML='<p class="sum">Claude가 조건을 읽고 있어요…</p>';
+  const prompt=`당신은 주차 예약 요청을 구조화하는 도우미입니다. JSON 객체 하나만 답하세요.
+오늘: ${t} (${WD[now.getDay()]}요일), 현재 시각 ${pad(now.getHours())}:${pad(now.getMinutes())}, 시간대 Asia/Seoul.
+요청: """${text.slice(0,300)}"""
+출력 형식: {"date":"YYYY-MM-DD","start":정수 0-23,"end":정수 1-24,"type":"일반"|"경차"|"전기차"|"장애인"|null,"zone":"A"|"B"|null,"summary":"어떻게 해석했는지 한국어 한 문장"}
+규칙:
+- 시간은 시 단위 정수. 오후 2시=14, 저녁 7시=19, 정오=12. 분이 있으면 시작은 내림, 종료는 올림.
+- "N시간"이면 end=start+N. 종료와 길이가 모두 없으면 시작+2시간. 시작이 없으면 9. end는 최대 24.
+- 날짜가 없으면 오늘, 단 시작 시각이 이미 지났으면 내일. "내일","모레","다음 주 월요일","금요일" 등은 오늘 기준으로 계산.
+- 차종: 전기차/EV/전기→"전기차", 경차/소형→"경차", 장애인/휠체어→"장애인", 말이 없으면 null.
+- 구역: "A구역","B 쪽" 등 명시될 때만.`;
+  try{
+    const c=await S.sample.json(prompt,{modelTier:'quick'});
+    const ok=c&&/^\d{4}-\d{2}-\d{2}$/.test(c.date)&&Number.isInteger(c.start)&&Number.isInteger(c.end)&&c.start>=0&&c.end<=24&&c.end>c.start;
+    if(!ok)throw{code:'parse'};
+    renderRecs({date:c.date,start:c.start,end:c.end,type:TYPES.includes(c.type)?c.type:null,zone:c.zone==='A'||c.zone==='B'?c.zone:null,summary:typeof c.summary==='string'?c.summary.slice(0,200):''});
+  }catch(x){
+    const m=x&&x.code==='not_granted'?'Claude 추천 사용이 허용되지 않았어요. 직접 골라 주세요.':x&&x.code==='rate_limited'?'요청이 많아요. 잠시 후 다시 시도해 주세요.':'조건을 읽지 못했어요. 날짜와 시간을 조금 더 분명히 적어 주세요.';
+    $('aiOut').innerHTML=`<p class="err">${esc(m)}</p>`;
+    if(x&&x.code==='not_granted'){S.sample=null}
+  }finally{$('askBtn').disabled=false;$('askBtn').textContent='추천'}
+};
+
+/* ---------- 공유 저장소 연결 ---------- */
+(async()=>{
+  let timer=setTimeout(()=>notice('예약 현황을 아직 불러오지 못했어요. 연결이 느리면 잠시 기다려 주세요.'),10000);
+  try{
+    const [db,user,sample]=await Promise.all([claude.use('db'),claude.use('user').catch(()=>null),claude.use('sample').catch(()=>null)]);
+    S.sample=sample;
+    if(!sample){$('askHint').textContent='이 화면에서는 Claude 추천을 쓸 수 없어요. 아래 ‘새 예약하기’로 직접 골라 주세요.';$('askBtn').disabled=true}
+    if(!db){clearTimeout(timer);notice('로그인해야 예약 현황을 보고 예약할 수 있어요.');$('mine').innerHTML='<p class="empty">공유 저장소에 연결되지 않았어요.</p>';return}
+    S.db=db;S.uid=user?await user.id().catch(()=>null):null;
+    if(S.view==='confirm')renderConfirm();
+    db.collection('slots').where('date','>=',today()).onSnapshot(snap=>{
+      if(!snap.metadata.fromCache){clearTimeout(timer);notice('')}
+      S.slots=new Map(snap.docs.map(d=>[d.id,d.data()]));
+      if(S.view==='new')renderNew();
+      if(S.view==='home'&&$('aiOut')._c&&$('aiOut').children.length)renderRecs($('aiOut')._c);
+    },()=>{clearTimeout(timer);notice('예약 현황을 불러오지 못했어요.')});
+    if(!S.uid){$('mine').innerHTML='<p class="empty">로그인 정보를 확인할 수 없어 내 예약을 표시할 수 없어요.</p>';return}
+    db.collection('reservations').where('owner','==',S.uid).onSnapshot(snap=>{
+      S.mine=snap.docs.map(d=>({id:d.id,...d.data()}));S.mineLoaded=true;
+      if(S.view==='home')renderMine();
+    },()=>{$('mine').innerHTML='<p class="empty">내 예약을 불러오지 못했어요.</p>'});
+  }catch(x){clearTimeout(timer);notice('공유 저장소에 연결하지 못했어요.')}
+})();
+
+show('home');
+}
+</script>
+</body>
+</html>

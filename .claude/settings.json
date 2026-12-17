@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install:*)", "Bash(npm i:*)", "Bash(npm test:*)", "Bash(npm run:*)", "Bash(npx:*)", "Bash(node:*)",
+      "Bash(ls:*)", "Bash(mkdir:*)", "Bash(cat:*)", "Bash(curl:*)", "Bash(sqlite3:*)",
+      "Bash(git add:*)", "Bash(git commit:*)", "Bash(git status:*)"
+    ]
+  }
+}
